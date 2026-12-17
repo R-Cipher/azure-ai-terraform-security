@@ -31,7 +31,7 @@ jobs:
         with:
           directory: .
           framework: terraform
-          output_format: json
+          output_format: cli, json
           output_file_path: console,checkov-results.json
           soft_fail: true
 
