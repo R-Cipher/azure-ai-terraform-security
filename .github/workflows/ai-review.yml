@@ -103,13 +103,24 @@ jobs:
             --query accessToken \
             --output tsv)"
 
-          curl --fail-with-body --silent --show-error \
+          http_status="$(
+            curl --silent --show-error \
             -X POST \
             "${AZURE_OPENAI_ENDPOINT}/openai/deployments/${AZURE_OPENAI_DEPLOYMENT}/chat/completions?api-version=2024-10-21" \
             -H "Authorization: Bearer ${token}" \
             -H "Content-Type: application/json" \
             --data-binary @ai-request.json \
-            > ai-response.json
+            --output ai-response.json \
+            --write-out '%{http_code}'
+          )"
+
+          echo "HTTP status: ${http_status}"
+          echo "Response body:"
+          cat ai-response.json
+
+          if [[ "${http_status}" -lt 200 || "${http_status}" -ge 300 ]]; then
+            exit 1
+          fi
 
       - name: Extract recommendations
         shell: python
