@@ -1,0 +1,133 @@
+name: AI Terraform Security Review
+
+on:
+  workflow_run:
+    workflows:
+      - Checkov Terraform Scan
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    environment: production
+
+    env:
+      AZURE_OPENAI_ENDPOINT: ${{ vars.AZURE_OPENAI_ENDPOINT }}
+      AZURE_OPENAI_DEPLOYMENT: ${{ vars.AZURE_OPENAI_DEPLOYMENT }}
+
+    steps:
+      - name: Download Checkov report
+        uses: actions/download-artifact@v4
+        with:
+          name: checkov-results
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Create sanitized findings
+        shell: python
+        run: |
+          import json
+
+          with open("checkov-results.json", "r") as file:
+              report = json.load(file)
+
+          findings = []
+
+          for check in report.get("results", {}).get("failed_checks", []):
+              findings.append({
+                  "check_id": check.get("check_id"),
+                  "check_name": check.get("check_name"),
+                  "file_path": check.get("repo_file_path"),
+                  "line_range": check.get("file_line_range"),
+                  "resource": check.get("resource"),
+                  "guideline": check.get("guideline")
+              })
+
+          with open("sanitized-findings.json", "w") as file:
+              json.dump(findings, file, indent=2)
+
+      - name: Build AI request
+        shell: python
+        run: |
+          import json
+
+          with open("sanitized-findings.json", "r") as file:
+              findings = json.load(file)
+
+          prompt = """You are reviewing Terraform security findings.
+
+          Analyze only the supplied Checkov findings.
+          Do not invent credentials, resource values, or deployment results.
+          Recommend specific Terraform changes.
+          Explain why each change improves security.
+          Do not automatically modify or apply Terraform.
+
+          Checkov findings:
+          """ + json.dumps(findings, indent=2)
+
+          request = {
+              "messages": [
+                  {
+                      "role": "system",
+                      "content": "You are a Terraform and Azure security advisor."
+                  },
+                  {
+                      "role": "user",
+                      "content": prompt
+                  }
+              ]
+          }
+
+          with open("ai-request.json", "w") as file:
+              json.dump(request, file)
+
+      - name: Log in with AI reviewer identity
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_AI_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Ask Azure OpenAI for recommendations
+        shell: bash
+        run: |
+          token="$(az account get-access-token \
+            --resource https://cognitiveservices.azure.com \
+            --query accessToken \
+            --output tsv)"
+
+          curl --fail-with-body --silent --show-error \
+            -X POST \
+            "${AZURE_OPENAI_ENDPOINT}/openai/deployments/${AZURE_OPENAI_DEPLOYMENT}/chat/completions?api-version=2024-10-21" \
+            -H "Authorization: Bearer ${token}" \
+            -H "Content-Type: application/json" \
+            --data-binary @ai-request.json \
+            > ai-response.json
+
+      - name: Extract recommendations
+        shell: python
+        run: |
+          import json
+
+          with open("ai-response.json", "r") as file:
+              response = json.load(file)
+
+          recommendation = response["choices"][0]["message"]["content"]
+
+          with open("ai-recommendations.md", "w") as file:
+              file.write(recommendation)
+
+      - name: Upload AI review
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-recommendations
+          path: ai-recommendations.md
+          retention-days: 7
