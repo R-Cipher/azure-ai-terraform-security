@@ -1,0 +1,44 @@
+name: Checkov Terraform Scan
+
+on:
+  workflow_dispatch:
+
+  pull_request:
+    paths:
+      - "**/*.tf"
+      - ".github/workflows/**"
+
+  push:
+    branches:
+      - main
+    paths:
+      - "**/*.tf"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+jobs:
+  checkov:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: .
+          framework: terraform
+          output_format: json
+          output_file_path: console,checkov-results.json
+          soft_fail: true
+
+      - name: Upload Checkov report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkov-results
+          path: checkov-results.json
+          retention-days: 7
