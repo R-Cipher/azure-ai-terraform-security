@@ -1,0 +1,47 @@
+name: Test Azure OpenAI OIDC
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    environment: production
+
+    env:
+      AZURE_OPENAI_ENDPOINT: ${{ vars.AZURE_OPENAI_ENDPOINT }}
+      AZURE_OPENAI_DEPLOYMENT: ${{ vars.AZURE_OPENAI_DEPLOYMENT }}
+
+    steps:
+      - name: Log in with AI reviewer identity
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_AI_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Call Azure OpenAI
+        shell: bash
+        run: |
+          token="$(az account get-access-token \
+            --resource https://cognitiveservices.azure.com \
+            --query accessToken \
+            --output tsv)"
+
+          curl --fail-with-body --silent --show-error \
+            -X POST \
+            "${AZURE_OPENAI_ENDPOINT}/openai/deployments/${AZURE_OPENAI_DEPLOYMENT}/chat/completions?api-version=2024-10-21" \
+            -H "Authorization: Bearer ${token}" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Reply with exactly: OIDC test successful"
+                }
+              ]
+            }'
