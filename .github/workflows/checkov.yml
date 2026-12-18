@@ -33,7 +33,7 @@ jobs:
           framework: terraform
           output_format: cli, json
           output_file_path: console,checkov-results.json
-          soft_fail: true
+          soft_fail: false
 
       - name: Upload Checkov report
         if: always()
