@@ -10,7 +10,7 @@
 
 **Loom walkthrough:** _[Add walkthrough link]_
 
-An end-to-end Azure infrastructure security lab that combines Terraform, an Entra ID-authenticated Azure Storage backend, GitHub Actions, Checkov, GitHub OIDC, and Azure OpenAI. The implementation provisions an Azure OpenAI account and model deployment, scans Terraform changes for security findings, and generates advisory AI recommendations without automatically changing infrastructure.
+An end-to-end, report-only Azure infrastructure security lab that combines Terraform, an Entra ID-authenticated Azure Storage backend, GitHub Actions, Checkov, GitHub OIDC, and Azure OpenAI. The implementation provisions an Azure OpenAI account and model deployment, detects Terraform security findings, uploads the JSON report, and provides advisory pull-request recommendations without automatically changing infrastructure.
 
 ## At a Glance
 
@@ -21,10 +21,10 @@ An end-to-end Azure infrastructure security lab that combines Terraform, an Entr
 | Terraform state | Pre-existing Azure Storage backend with Entra ID authentication |
 | Security scanning | Checkov on Terraform and workflow changes |
 | Scan behavior | Report-only (`soft_fail: true`) with a JSON artifact |
-| AI review | `workflow_run` workflow sanitizes findings and calls Azure OpenAI |
-| CI/CD identity | GitHub OIDC to Azure; AI review uses a separate reviewer identity |
+| AI review | `workflow_run` workflow sanitizes findings and calls Azure OpenAI for advisory PR recommendations |
+| Workflow identity | GitHub OIDC to Azure; AI review uses a separate reviewer identity |
 | Review output | GitHub Actions summary, artifact, and pull-request comment |
-| Automation boundary | Recommendations are advisory; Terraform is never automatically modified or applied |
+| Automation boundary | No automated Terraform plan/apply workflow exists; recommendations are advisory and Terraform is never automatically modified or applied |
 
 ## Table of Contents
 
@@ -86,6 +86,7 @@ The account disables local authentication and enables public network access for 
 | Azure authentication | `azure/login@v2` | Uses GitHub OIDC and a separate AI reviewer identity |
 | AI analysis | Azure OpenAI | Produces recommendations from sanitized Checkov findings |
 | Developer feedback | Summary and PR comment | Publishes advisory recommendations and updates an existing review comment |
+| Terraform CD | None | No GitHub Actions workflow runs `terraform plan` or `terraform apply`; deployment remains an explicit local/operator action |
 
 The insecure storage-account scenario is a deliberate demonstration branch/PR used to show how Checkov findings flow through the review process. It is not the production baseline and has not been applied as production infrastructure.
 
@@ -128,7 +129,7 @@ No client secrets are required by the workflows shown here. GitHub Actions recei
 
 ## 5. Deploy and Validate Locally
 
-Run these commands from the repository root:
+Run these commands from the repository root. These are explicit local validation and deployment commands; the repository has no automated Terraform plan/apply workflow:
 
 ```bash
 az login
@@ -234,7 +235,7 @@ The current repository demonstrates the complete signal path, but it is not a pr
 - Evaluate managed identities and least-privilege role assignments for all workload access.
 - Add customer-managed keys (CMK) where required by the data and compliance boundary.
 - Remove the temporary `azure-oidc-test.yml` and `azure-openai-test.yml` smoke-test workflows after validation.
-- Optionally add a reviewed plan/apply workflow with explicit approvals and tightly scoped deployment identity permissions.
+- Future CD hardening is optional: if it is added later, use a reviewed plan/apply workflow with explicit approvals and tightly scoped deployment identity permissions.
 - Add production-grade logging, alerting, retention, and operational ownership.
 
 No branch-protection configuration is claimed by this repository until it is explicitly configured and verified in GitHub.
