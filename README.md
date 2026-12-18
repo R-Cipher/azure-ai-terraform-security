@@ -8,7 +8,7 @@
 
 **Author:** Romy Francis
 
-**Loom walkthrough:** _[Add walkthrough link]_
+**Loom walkthrough:** [Watch me!](https://www.loom.com/share/55ec06324728411c8aa1c57065ca1f00)
 
 An end-to-end, report-only Azure infrastructure security lab that combines Terraform, an Entra ID-authenticated Azure Storage backend, GitHub Actions, Checkov, GitHub OIDC, and Azure OpenAI. The implementation provisions an Azure OpenAI account and model deployment, detects Terraform security findings, uploads the JSON report, and provides advisory pull-request recommendations without automatically changing infrastructure.
 
